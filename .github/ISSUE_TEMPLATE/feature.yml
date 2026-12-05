@@ -1,0 +1,16 @@
+name: 機能の提案
+description: 写真・動画の閲覧や整理をもっと使いやすくしたい
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: どんな作業をしていますか
+      description: 現在の操作手順と、手間がかかる点を書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: どんな動作になると使いやすいですか
+    validations:
+      required: true

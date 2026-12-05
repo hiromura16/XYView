@@ -1,0 +1,7 @@
+/target/
+/XYView-data/
+/xyview.portable
+/verification/
+/releases/
+*.local
+Thumbs.db

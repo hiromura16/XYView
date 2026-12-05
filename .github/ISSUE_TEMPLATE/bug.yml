@@ -1,0 +1,24 @@
+name: 不具合報告
+description: 意図した動作と実際の結果が異なった
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: XYViewとWindowsのバージョン
+      placeholder: XYView 0.1.1 / Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 再現手順
+      description: フォルダの規模、ファイル形式、使ったキーや設定のうち、再現に必要な情報を書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 期待した動作と実際の結果
+      description: 画像を添付する場合は個人情報とパスを除いてください。
+    validations:
+      required: true
