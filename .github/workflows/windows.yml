@@ -29,7 +29,7 @@ jobs:
           rustup component add rustfmt
       - name: Check formatting
         run: cargo fmt --all -- --check
-      - name: Run tests
-        run: cargo test --locked --features qa --bin xyview
+      - name: Run release-profile tests
+        run: cargo test --release --locked --features qa --bin xyview
       - name: Build release executable
         run: cargo build --release --locked

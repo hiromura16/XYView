@@ -32,7 +32,7 @@ cargo build --release --locked
 
 ```powershell
 cargo fmt --all -- --check
-cargo test --locked --features qa --bin xyview
+cargo test --release --locked --features qa --bin xyview
 ```
 
-GitHub ActionsはWindows上で整形・自動テスト・リリースビルドを実行します。実機での操作や追加のメディアを使う検証は別途実行します。
+GitHub ActionsはWindows上で整形を確認し、配布版と同じリリースプロファイルでテストとビルドを実行します。画面を描画しないテストも、このプロファイルで実行します。実機での操作や追加のメディアを使う検証は別途実行します。
