@@ -1,0 +1,19 @@
+{
+  "name": "xyview-stream-deck",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/plugin.mjs --bundle --platform=node --target=node24 --format=esm --banner:js=\"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);\" --outfile=io.github.hiromura16.xyview.sdPlugin/plugin.mjs",
+    "validate": "streamdeck validate io.github.hiromura16.xyview.sdPlugin",
+    "test": "node --test",
+    "pack": "streamdeck pack io.github.hiromura16.xyview.sdPlugin"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "3.0.7"
+  },
+  "devDependencies": {
+    "@elgato/cli": "1.10.6",
+    "esbuild": "0.25.12"
+  }
+}

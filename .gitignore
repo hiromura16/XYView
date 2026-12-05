@@ -5,3 +5,6 @@
 /releases/
 *.local
 Thumbs.db
+/stream-deck/node_modules/
+/stream-deck/*.streamDeckPlugin
+/stream-deck/*.sdPlugin/plugin.mjs

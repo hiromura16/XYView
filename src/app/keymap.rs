@@ -518,7 +518,7 @@ impl Browser {
                         self.persist();
                     } else if mode == Some(ViewMode::Grid)
                         && self.enabled(Feature::TileColumns)
-                        && self.settings.grid.sizing == crate::settings::TileSizing::Columns
+                        && self.thumbnail_sizing() == crate::settings::TileSizing::Columns
                     {
                         self.settings.grid.columns = self
                             .settings
@@ -656,7 +656,7 @@ impl Browser {
         self.prioritize_view();
     }
 
-    fn shortcut_marks(&mut self, action: Action, viewer: Option<usize>) {
+    pub(super) fn shortcut_marks(&mut self, action: Action, viewer: Option<usize>) {
         let rating = action.rating();
         if !self.enabled(if rating.is_some() {
             Feature::Rating

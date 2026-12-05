@@ -5,9 +5,12 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 use std::ptr::NonNull;
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
+use windows::Win32::System::Com::{
+    DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL,
+};
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
-use windows::Win32::System::Ole::{CF_HDROP, DROPEFFECT_COPY, DROPEFFECT_MOVE};
+use windows::Win32::System::Ole::{CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_MOVE};
 use windows::Win32::UI::Shell::{CFSTR_PREFERREDDROPEFFECT, DROPFILES, DragQueryFileW, HDROP};
 
 const FILE_DROP: u32 = CF_HDROP.0 as u32;
@@ -114,6 +117,34 @@ pub fn sequence() -> u32 {
 
 pub fn has_files() -> bool {
     unsafe { IsClipboardFormatAvailable(FILE_DROP) }.is_ok()
+}
+
+pub(crate) fn drop_preference_format() -> io::Result<FORMATETC> {
+    let format = unsafe { RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT) };
+    if format == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(FORMATETC {
+        cfFormat: format as u16,
+        dwAspect: DVASPECT_CONTENT.0 as u32,
+        lindex: -1,
+        tymed: TYMED_HGLOBAL.0 as u32,
+        ..Default::default()
+    })
+}
+
+pub(crate) fn set_drop_preference(data: &IDataObject, effect: DROPEFFECT) -> io::Result<()> {
+    let format = drop_preference_format()?;
+    let memory = Memory::from_bytes(&effect.0.to_le_bytes())?;
+    let medium = STGMEDIUM {
+        tymed: format.tymed,
+        u: STGMEDIUM_0 { hGlobal: memory.0 },
+        ..Default::default()
+    };
+    unsafe { data.SetData(&format, &medium, true)? };
+    // The data object owns the HGLOBAL after a successful transfer.
+    std::mem::forget(memory);
+    Ok(())
 }
 
 pub fn write(window: HWND, paths: &[PathBuf], cut: bool) -> io::Result<u32> {

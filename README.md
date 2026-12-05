@@ -2,7 +2,7 @@
 <h1 align="center">XYView</h1>
 <p align="center"><strong>大量の写真をすばやく見渡せる、Windows向け写真・動画ブラウザー</strong></p>
 <p align="center">
-  <a href="https://github.com/hiromura16/XYView/tree/v0.1.1">v0.1.1</a> ·
+  <a href="https://github.com/hiromura16/XYView/releases/tag/v0.1.2">Windows版 v0.1.2</a> ·
   <a href="docs/guide.md">操作ガイド</a> ·
   <a href="docs/build.md">ビルド</a> ·
   <a href="docs/performance.md">パフォーマンス</a> ·
@@ -27,7 +27,7 @@
 
 ## 最初の操作
 
-1. Windows x64で[ソースをビルド](docs/build.md)して `xyview.exe` を起動します。画像ファイルを引数に渡すと、ミニマルなビューアーで開きます。
+1. [Windows版ZIP](https://github.com/hiromura16/XYView/releases/tag/v0.1.2)を展開するか、[ソースをビルド](docs/build.md)して `xyview.exe` を起動します。画像ファイルを引数に渡すと、ミニマルなビューアーで開きます。
 2. 左のツリーで写真フォルダを選びます。サブフォルダの写真をまとめて扱う場合は、サブフォルダ内を含める表示に切り替えます。
 3. **Space** でスライドショー、**Esc** で一覧に戻ります。アプリ内の **F1** で操作や設定を検索できます。
 

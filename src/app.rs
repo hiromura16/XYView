@@ -96,6 +96,8 @@ mod smart_albums;
 mod sorting;
 #[cfg(windows)]
 mod sorting_rules;
+#[cfg(windows)]
+mod stream_deck;
 mod studio;
 #[cfg(windows)]
 mod text_search;
@@ -161,6 +163,10 @@ enum BrowseTarget {
 }
 
 pub struct Browser {
+    #[cfg(windows)]
+    stream_deck: stream_deck::Bridge,
+    #[cfg(windows)]
+    gallery_drop_area: Option<(u64, Rect)>,
     brand_icon: TextureHandle,
     dock_layout: Option<PanelLayout>,
     dock_visible: VisiblePanes,
@@ -435,6 +441,10 @@ impl Browser {
             ctx,
         );
         let mut app = Self {
+            #[cfg(windows)]
+            stream_deck: stream_deck::Bridge::default(),
+            #[cfg(windows)]
+            gallery_drop_area: None,
             dock_layout: None,
             dock_visible: VisiblePanes::default(),
             dock_focus: None,
@@ -1954,17 +1964,47 @@ impl Browser {
     }
 
     fn accept_dropped_files(&mut self, ctx: &Context) {
-        if self.enabled(Feature::Drop) {
-            if let Some(path) = ctx.input(|input| {
-                input
-                    .raw
-                    .dropped_files
-                    .first()
-                    .map(|file| file.path().to_owned())
-            }) {
-                self.open_requested_path(path, false, ctx);
-            }
+        if !ctx.input(|input| !input.raw.dropped_files.is_empty()) {
+            return;
         }
+        #[cfg(windows)]
+        if let Some(destination) = self.external_drop_destination(ctx) {
+            let files = ctx.input_mut(|input| std::mem::take(&mut input.raw.dropped_files));
+            self.open_external_drop_transfer(
+                files.iter().map(|file| file.path().to_owned()).collect(),
+                destination,
+                ctx,
+            );
+            return;
+        }
+        if self.enabled(Feature::Drop)
+            && let Some(path) = ctx
+                .input_mut(|input| std::mem::take(&mut input.raw.dropped_files))
+                .first()
+                .map(|file| file.path().to_owned())
+        {
+            self.open_requested_path(path, false, ctx);
+        }
+    }
+
+    #[cfg(windows)]
+    fn external_drop_destination(&self, ctx: &Context) -> Option<PathBuf> {
+        if !self.enabled(Feature::TransferIntoGallery)
+            || self.viewer.is_some()
+            || self.comparison.is_some()
+            || self.archive_view.is_some()
+        {
+            return None;
+        }
+        let (folder, area) = self.gallery_drop_area?;
+        if folder != self.folder_ticket {
+            return None;
+        }
+        let position = crate::shell_drag::client_cursor(self.slideshow_window.hwnd()?)?;
+        let scale = ctx.pixels_per_point();
+        area.contains(pos2(position.x as f32 / scale, position.y as f32 / scale))
+            .then(|| self.folder.clone())
+            .flatten()
     }
 
     fn select_from_list(&mut self, invert: bool) {
@@ -2222,6 +2262,13 @@ impl Browser {
             self.folder_covers.pause();
             return;
         };
+        #[cfg(windows)]
+        {
+            self.gallery_drop_area = Some((
+                self.folder_ticket,
+                ui.available_rect_before_wrap().intersect(ui.clip_rect()),
+            ));
+        }
         self.folder_covers
             .begin(mode != ViewMode::Details && self.enabled(Feature::FolderThumbnails));
         let scrolls_horizontally = mode == ViewMode::Filmstrip && !self.vertical_filmstrip();
@@ -2613,7 +2660,7 @@ impl Browser {
         #[cfg(windows)]
         let drag_files = self.grid_selection.in_grid()
             && selected
-            && self.enabled(Feature::DragFileTransfer)
+            && self.file_drag_enabled()
             && self.file_action_ready();
         #[cfg(not(windows))]
         let drag_files = false;
@@ -3408,6 +3455,11 @@ impl eframe::App for Browser {
         self.update_sort(ctx);
         #[cfg(windows)]
         {
+            self.update_stream_deck(ctx);
+            self.update_external_file_drag(ctx);
+        }
+        #[cfg(windows)]
+        {
             self.update_review(ctx);
             self.update_review_projects(ctx);
         }
@@ -3675,6 +3727,10 @@ impl eframe::App for Browser {
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        #[cfg(windows)]
+        {
+            self.gallery_drop_area = None;
+        }
         appearance::sync(ui.ctx());
         self.keyboard_editing = false;
         if self.comparison.is_some() {

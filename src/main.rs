@@ -56,6 +56,8 @@ mod settings;
 mod sheet;
 #[cfg(windows)]
 mod shell_clipboard;
+#[cfg(windows)]
+mod shell_drag;
 mod shortcuts;
 mod similarity;
 #[cfg(windows)]

@@ -180,25 +180,15 @@ impl Browser {
                 });
             save |= initial != self.settings.filmstrip_direction;
         }
-        if allow_columns {
+        if allow_columns && allow_size {
             let previous = self.settings.grid.sizing;
-            egui::ComboBox::from_id_salt("thumbnail-sizing")
-                .selected_text(if previous == TileSizing::Columns {
-                    "横の枚数"
-                } else {
-                    "大きさ"
-                })
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.settings.grid.sizing, TileSizing::Size, "大きさ");
-                    ui.selectable_value(
-                        &mut self.settings.grid.sizing,
-                        TileSizing::Columns,
-                        "横の枚数",
-                    );
-                });
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.settings.grid.sizing, TileSizing::Size, "固定幅");
+                ui.selectable_value(&mut self.settings.grid.sizing, TileSizing::Columns, "列数");
+            });
             save |= previous != self.settings.grid.sizing;
         }
-        if allow_columns && self.settings.grid.sizing == TileSizing::Columns {
+        if allow_columns && self.thumbnail_sizing() == TileSizing::Columns {
             let response = ui.scope(|ui| {
                 ui.spacing_mut().slider_width = 150.0;
                 ui.add(egui::Slider::new(&mut self.settings.grid.columns, 1..=MAX_TILE_COLUMNS).suffix(" 枚"))
@@ -324,9 +314,7 @@ impl Browser {
 
     pub(super) fn thumbnail_grid(&self, available: f32) -> Geometry {
         let mut options = self.settings.grid;
-        if !self.enabled(Feature::TileColumns) {
-            options.sizing = TileSizing::Size;
-        }
+        options.sizing = self.thumbnail_sizing();
         options.style = self.grid_style();
         if !self.enabled(Feature::GridStyles) {
             options.gap = GridOptions::default().gap;
@@ -348,6 +336,16 @@ impl Browser {
             options,
             self.tile_content(vec2(representative.width, representative.width)),
         )
+    }
+
+    pub(super) fn thumbnail_sizing(&self) -> TileSizing {
+        if !self.enabled(Feature::TileColumns) {
+            TileSizing::Size
+        } else if !self.enabled(Feature::TileSize) {
+            TileSizing::Columns
+        } else {
+            self.settings.grid.sizing
+        }
     }
 
     pub(super) fn grid_paint(&self) -> TilePaint {
@@ -393,6 +391,29 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_width_and_column_count_use_independent_values() {
+        let context = Context::default();
+        let state = tempfile::tempdir().unwrap();
+        let mut browser = Browser::with_state(&context, None, Some(state.path().to_owned()));
+        browser.settings.grid.style = GridStyle::Tight;
+        browser.settings.tile_width = 120.0;
+        browser.settings.grid.columns = 3;
+        browser.settings.grid.sizing = TileSizing::Columns;
+        let columns = browser.thumbnail_grid(720.0);
+        assert_eq!((columns.columns, columns.width), (3, 240.0));
+
+        browser.settings.grid.sizing = TileSizing::Size;
+        let fixed = browser.thumbnail_grid(720.0);
+        assert_eq!((fixed.columns, fixed.width), (6, 120.0));
+
+        browser.settings.set(Feature::TileSize, false);
+        assert!(browser.thumbnail_sizing() == TileSizing::Columns);
+        browser.settings.set(Feature::TileSize, true);
+        assert!(browser.thumbnail_sizing() == TileSizing::Size);
+        assert_eq!(browser.settings.grid.columns, 3);
+    }
 
     #[test]
     fn selected_sizes_and_counts_fill_the_requested_geometry() {

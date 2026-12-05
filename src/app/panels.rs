@@ -1007,8 +1007,7 @@ impl Browser {
     ) -> egui::Response {
         let selected = self.selected.contains(&index);
         #[cfg(windows)]
-        let drag_files =
-            selected && self.enabled(Feature::DragFileTransfer) && self.file_action_ready();
+        let drag_files = selected && self.file_drag_enabled() && self.file_action_ready();
         #[cfg(not(windows))]
         let drag_files = false;
         let sense = if drag_files {

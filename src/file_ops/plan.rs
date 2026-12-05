@@ -21,6 +21,15 @@ pub struct Plan {
     pub(super) replacements: BTreeMap<PathBuf, Replacement>,
 }
 
+impl Plan {
+    pub(crate) fn requires_drop_preview(&self) -> bool {
+        !self.replacements.is_empty()
+            || self.items.iter().any(|item| {
+                !item.included || item.source.file_name() != item.destination.file_name()
+            })
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct Replacement {
     pub backup: PathBuf,

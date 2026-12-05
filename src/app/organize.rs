@@ -9,7 +9,7 @@ use std::sync::mpsc;
 pub(super) struct FileActions {
     pending: Option<Request>,
     include_related: bool,
-    planning: Option<Receiver<std::io::Result<Plan>>>,
+    planning: Option<Planning>,
     preview: Option<Plan>,
     photo_set_ui: bool,
     running: Option<Receiver<Report>>,
@@ -18,6 +18,9 @@ pub(super) struct FileActions {
     confirm_delete: Option<DeletePrompt>,
     delete_feedback_until: Option<Instant>,
     drop_transfer: Option<DropTransfer>,
+    external_drops: Vec<ExternalDrop>,
+    external_drag_checks: Vec<Receiver<(u64, BTreeSet<PathBuf>)>>,
+    external_drag_finished: bool,
     outcome: Option<(String, bool)>,
     clipboard: Option<FileClipboard>,
     history_open: bool,
@@ -28,6 +31,17 @@ pub(super) struct FileActions {
     history_chosen: BTreeSet<PathBuf>,
     history_read: Option<Receiver<std::io::Result<HistorySnapshot>>>,
     history: Option<std::io::Result<HistorySnapshot>>,
+}
+
+struct Planning {
+    result: Receiver<std::io::Result<Plan>>,
+    apply_clear_drop: bool,
+}
+
+struct ExternalDrop {
+    folder: u64,
+    files: Arc<tree::DraggedFiles>,
+    operation: crate::shell_drag::DropResult,
 }
 
 struct ReservedExecution {
@@ -196,6 +210,37 @@ mod tests {
         app.settings.set(Feature::DragFileTransfer, false);
         app.open_drop_transfer(drop_for(true), &ctx);
         assert!(app.file_actions.drop_transfer.is_none());
+        app.open_external_drop_transfer(vec![source.clone()], destination.clone(), &ctx);
+        let incoming = app.file_actions.drop_transfer.as_ref().unwrap();
+        assert!(incoming.copy);
+        assert_eq!(incoming.dropped.destination, destination);
+        assert_eq!(incoming.dropped.files.paths, vec![source]);
+    }
+
+    #[test]
+    fn drop_with_an_unused_name_runs_after_choosing_copy_or_move() {
+        let ctx = Context::default();
+        let root = tempfile::tempdir().unwrap();
+        let dest = root.path().join("gallery");
+        std::fs::create_dir(&dest).unwrap();
+        let mut app = Browser::with_state(&ctx, None, Some(root.path().join("state")));
+
+        for (name, copy) in [("copy.jpg", true), ("move.jpg", false)] {
+            let source = root.path().join(name);
+            std::fs::write(&source, b"fixture").unwrap();
+            app.open_external_drop_transfer(vec![source.clone()], dest.clone(), &ctx);
+            app.file_actions.drop_transfer.as_mut().unwrap().copy = copy;
+            app.prepare_drop_transfer(&ctx);
+            let until = Instant::now() + Duration::from_secs(5);
+            while !app.file_action_ready() && Instant::now() < until {
+                app.file_actions_update(&ctx);
+                assert!(app.file_actions.preview.is_none());
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert!(app.file_action_ready());
+            assert_eq!(std::fs::read(dest.join(name)).unwrap(), b"fixture");
+            assert_eq!(source.exists(), copy);
+        }
     }
 
     #[test]
@@ -755,7 +800,20 @@ impl Browser {
         }
     }
 
+    pub(super) fn file_drag_enabled(&self) -> bool {
+        self.enabled(Feature::DragFileTransfer) || self.external_file_drag_enabled()
+    }
+
+    fn external_file_drag_enabled(&self) -> bool {
+        self.archive_view.is_none()
+            && self.enabled(Feature::ExternalFileDrag)
+            && (self.enabled(Feature::FileCopy) || self.enabled(Feature::FileMove))
+    }
+
     pub(super) fn start_file_drag(&self, index: usize, ctx: &Context) {
+        if self.file_actions.external_drag_finished {
+            return;
+        }
         let paths = self.selected_paths();
         if paths.is_empty() {
             return;
@@ -767,6 +825,127 @@ impl Browser {
             .or_else(|| self.thumbs.get(&index).and_then(Option::as_ref))
             .cloned();
         egui::DragAndDrop::set_payload(ctx, tree::DraggedFiles { paths, preview });
+    }
+
+    pub(super) fn update_external_file_drag(&mut self, ctx: &Context) {
+        use crate::shell_drag::{self, Pointer};
+        use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_MOVE};
+
+        if self.file_actions.external_drag_finished
+            && ctx.input(|input| input.pointer.primary_pressed())
+        {
+            self.file_actions.external_drag_finished = false;
+        }
+        for transfer in std::mem::take(&mut self.file_actions.external_drops) {
+            if transfer.folder != self.folder_ticket {
+                continue;
+            }
+            if transfer.operation.in_progress() {
+                self.file_actions.external_drops.push(transfer);
+            } else {
+                self.check_external_moves(transfer.files.paths.clone(), ctx);
+            }
+        }
+        if !self.file_actions.external_drops.is_empty() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+
+        let mut missing = BTreeSet::new();
+        self.file_actions
+            .external_drag_checks
+            .retain(|task| match task.try_recv() {
+                Ok((folder, paths)) => {
+                    if self.folder_ticket == folder {
+                        missing.extend(paths);
+                    }
+                    false
+                }
+                Err(TryRecvError::Empty) => true,
+                Err(TryRecvError::Disconnected) => false,
+            });
+        if !missing.is_empty() {
+            let indices = self
+                .order
+                .iter()
+                .copied()
+                .filter(|index| missing.contains(self.photos[*index].path.as_ref()))
+                .collect();
+            self.remove_quarantined_files(&indices, true, ctx);
+        }
+
+        if !self.external_file_drag_enabled()
+            || !egui::DragAndDrop::has_payload_of_type::<tree::DraggedFiles>(ctx)
+        {
+            return;
+        }
+        let Some(hwnd) = self.slideshow_window.hwnd() else {
+            return;
+        };
+        if ctx.input(|input| input.key_pressed(Key::Escape)) {
+            return;
+        }
+        match shell_drag::pointer(hwnd) {
+            Ok(Pointer::Inside) => ctx.request_repaint_after(Duration::from_millis(16)),
+            Ok(Pointer::Outside) => {
+                let Some(files) = egui::DragAndDrop::take_payload::<tree::DraggedFiles>(ctx) else {
+                    return;
+                };
+                ctx.stop_dragging();
+                let copy = self.enabled(Feature::FileCopy);
+                let allow = match (copy, self.enabled(Feature::FileMove)) {
+                    (true, true) => DROPEFFECT_COPY | DROPEFFECT_MOVE,
+                    (true, false) => DROPEFFECT_COPY,
+                    (_, true) => DROPEFFECT_MOVE,
+                    (false, false) => return,
+                };
+                self.file_actions.external_drag_finished = true;
+                let result = shell_drag::drag(hwnd, &files.paths, allow);
+                ctx.stop_dragging();
+                egui::DragAndDrop::clear_payload(ctx);
+                match result {
+                    Ok(operation) if allow != DROPEFFECT_COPY => {
+                        // Explorer can report COPY or NONE after an optimized move.
+                        // The paths that actually disappeared determine the list update.
+                        if operation.in_progress() {
+                            self.file_actions.external_drops.push(ExternalDrop {
+                                folder: self.folder_ticket,
+                                files,
+                                operation,
+                            });
+                            ctx.request_repaint_after(Duration::from_millis(250));
+                        } else {
+                            self.check_external_moves(files.paths.clone(), ctx);
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(error) => {
+                        self.file_actions.outcome = Some((
+                            format!("別アプリへファイルを渡せませんでした ({error})"),
+                            true,
+                        ))
+                    }
+                }
+                ctx.request_repaint();
+                ctx.request_repaint_after(Duration::from_millis(16));
+            }
+            Ok(Pointer::Released) | Err(_) => {}
+        }
+    }
+
+    fn check_external_moves(&mut self, paths: Vec<PathBuf>, ctx: &Context) {
+        let (sender, receiver) = mpsc::sync_channel(1);
+        let folder = self.folder_ticket;
+        let ctx = ctx.clone();
+        self.file_actions.external_drag_checks.push(receiver);
+        std::thread::spawn(move || {
+            // The Windows destination performs the move, including optimized Explorer drops.
+            let missing = paths
+                .into_iter()
+                .filter(|path| matches!(path.try_exists(), Ok(false)))
+                .collect();
+            let _ = sender.send((folder, missing));
+            ctx.request_repaint();
+        });
     }
 
     pub(super) fn paint_file_drag(&self, ctx: &Context) -> bool {
@@ -856,8 +1035,32 @@ impl Browser {
     }
 
     pub(super) fn open_drop_transfer(&mut self, dropped: tree::FileDrop, ctx: &Context) {
-        if !self.enabled(Feature::DragFileTransfer)
-            || !self.file_action_ready()
+        if self.enabled(Feature::DragFileTransfer) {
+            self.queue_drop_transfer(dropped, ctx);
+        }
+    }
+
+    pub(super) fn open_external_drop_transfer(
+        &mut self,
+        paths: Vec<PathBuf>,
+        destination: PathBuf,
+        ctx: &Context,
+    ) {
+        self.queue_drop_transfer(
+            tree::FileDrop {
+                files: Arc::new(tree::DraggedFiles {
+                    paths,
+                    preview: None,
+                }),
+                destination,
+                copy: Some(true),
+            },
+            ctx,
+        );
+    }
+
+    fn queue_drop_transfer(&mut self, dropped: tree::FileDrop, ctx: &Context) {
+        if !self.file_action_ready()
             || dropped.files.paths.is_empty()
             || !(self.enabled(Feature::FileCopy) || self.enabled(Feature::FileMove))
         {
@@ -919,7 +1122,13 @@ impl Browser {
                         ui.label("上書き前のファイルは操作履歴から復元できます。");
                     }
                 }
-                apply = ui.button("対象を確認").clicked();
+                apply = ui
+                    .button(if transfer.copy {
+                        "コピーを実行"
+                    } else {
+                        "移動を実行"
+                    })
+                    .clicked();
             });
         if apply {
             self.prepare_drop_transfer(ctx);
@@ -945,7 +1154,7 @@ impl Browser {
                     destination,
                 }
             };
-            self.prepare_review(ctx, move || {
+            self.start_planning(ctx, true, move || {
                 file_ops::plan_drop(request, &root, transfer.collision)
             });
         }
@@ -1125,6 +1334,22 @@ impl Browser {
         self.remove_immediately(
             vec![index],
             true,
+            RemovalTarget::ReviewDestination,
+            Some(destination),
+            ctx,
+        );
+    }
+
+    pub(super) fn move_selection_from_stream_deck(&mut self, destination: PathBuf, ctx: &Context) {
+        let indices = self
+            .order
+            .iter()
+            .copied()
+            .filter(|index| self.selected.contains(index))
+            .collect();
+        self.remove_immediately(
+            indices,
+            false,
             RemovalTarget::ReviewDestination,
             Some(destination),
             ctx,
@@ -1780,9 +2005,21 @@ impl Browser {
         ctx: &Context,
         prepare: impl FnOnce() -> std::io::Result<Plan> + Send + 'static,
     ) {
+        self.start_planning(ctx, false, prepare);
+    }
+
+    fn start_planning(
+        &mut self,
+        ctx: &Context,
+        apply_clear_drop: bool,
+        prepare: impl FnOnce() -> std::io::Result<Plan> + Send + 'static,
+    ) {
         let (send, receive) = mpsc::sync_channel(1);
         let ctx = ctx.clone();
-        self.file_actions.planning = Some(receive);
+        self.file_actions.planning = Some(Planning {
+            result: receive,
+            apply_clear_drop,
+        });
         self.file_actions.outcome = None;
         std::thread::spawn(move || {
             let _ = send.send(prepare());
@@ -1829,7 +2066,7 @@ impl Browser {
             }
         }
         if let Some(planning) = &self.file_actions.planning {
-            let completed = match planning.try_recv() {
+            let completed = match planning.result.try_recv() {
                 Ok(result) => Some(result),
                 Err(TryRecvError::Empty) => None,
                 Err(TryRecvError::Disconnected) => Some(Err(std::io::Error::other(
@@ -1837,8 +2074,12 @@ impl Browser {
                 ))),
             };
             if let Some(completed) = completed {
+                let apply_clear_drop = planning.apply_clear_drop;
                 self.file_actions.planning = None;
                 match completed {
+                    Ok(plan) if apply_clear_drop && !plan.requires_drop_preview() => {
+                        self.run_file_action(Request::Apply(plan), ctx);
+                    }
                     Ok(plan) => self.file_actions.preview = Some(plan),
                     Err(error) => self.file_actions.outcome = Some((error.to_string(), true)),
                 }

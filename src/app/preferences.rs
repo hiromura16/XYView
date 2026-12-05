@@ -221,6 +221,12 @@ impl Browser {
 
     fn settings_values(&mut self, category: &str, searching: bool, ui: &mut Ui) {
         match category {
+            #[cfg(windows)]
+            crate::settings::STREAM_DECK_SETTINGS => {
+                if let Some(error) = self.stream_deck.error() {
+                    ui.colored_label(accent_color(), error);
+                }
+            }
             crate::settings::APPEARANCE_SETTINGS => self.appearance_preferences(ui),
             KEY_SETTINGS => {
                 if ui.button("ショートカットを変更…").clicked() {

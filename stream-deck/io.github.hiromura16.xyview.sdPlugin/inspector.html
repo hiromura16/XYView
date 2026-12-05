@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>XYView キー設定</title>
+<style>
+body{margin:12px;background:#2d2d2d;color:#e9e9e9;font:13px system-ui,sans-serif}
+label{display:block;margin-bottom:10px}
+input,select{box-sizing:border-box;margin-top:4px;width:100%;padding:5px;border:1px solid #666;border-radius:4px;background:#202020;color:inherit}
+p{color:#ccc;margin:4px 0 0;font-size:12px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<section id="rating" hidden>
+<label>付ける星の数
+<select id="stars"><option value="5">5 ★★★★★</option><option value="4">4 ★★★★</option><option value="3">3 ★★★</option><option value="2">2 ★★</option><option value="1">1 ★</option><option value="0">評価を解除</option></select>
+</label>
+<p>同じアクションを複数のキーに追加し、キーごとに星の数を変えられます。</p>
+</section>
+<section id="sorting" hidden>
+<label>仕分け先フォルダ<input id="destination" type="text" placeholder="空欄でXYViewの登録先" autocomplete="off"></label>
+<label>キーの表示名<input id="label" type="text" placeholder="仕分け" maxlength="16" autocomplete="off"></label>
+<p>キーごとに移動先を指定できます。空欄ならXYViewの「レビューで仕分け」の移動先を使います。</p>
+</section>
+<script src="inspector.js"></script>
+</body>
+</html>

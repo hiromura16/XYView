@@ -1,0 +1,149 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "XYView",
+  "Description": "Control XYView browsing, slideshows and photo organization.",
+  "Author": "hiromura16",
+  "Version": "1.0.0.0",
+  "Icon": "images/plugin",
+  "Category": "XYView",
+  "CategoryIcon": "images/category",
+  "CodePath": "plugin.mjs",
+  "UUID": "io.github.hiromura16.xyview",
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "SDKVersion": 2,
+  "URL": "https://github.com/hiromura16/XYView",
+  "Actions": [
+    {
+      "UUID": "io.github.hiromura16.xyview.previous",
+      "Name": "前へ",
+      "Tooltip": "前の写真・動画に移動します。",
+      "Icon": "images/previous",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/previous",
+          "Title": "前へ",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ]
+    },
+    {
+      "UUID": "io.github.hiromura16.xyview.next",
+      "Name": "次へ",
+      "Tooltip": "次の写真・動画に移動します。",
+      "Icon": "images/next",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/next",
+          "Title": "次へ",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ]
+    },
+    {
+      "UUID": "io.github.hiromura16.xyview.start-slideshow",
+      "Name": "再生",
+      "Tooltip": "現在のウィンドウ状態でスライドショーを始めます。",
+      "Icon": "images/start-slideshow",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/start-slideshow",
+          "Title": "再生",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ]
+    },
+    {
+      "UUID": "io.github.hiromura16.xyview.stop-slideshow",
+      "Name": "停止",
+      "Tooltip": "スライドショーを終了して一覧に戻ります。",
+      "Icon": "images/stop-slideshow",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/stop-slideshow",
+          "Title": "停止",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ]
+    },
+    {
+      "UUID": "io.github.hiromura16.xyview.rate",
+      "Name": "星評価",
+      "Tooltip": "表示中または選択した写真・動画に星を付けます。",
+      "Icon": "images/rate",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/rate",
+          "Title": "★5",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ],
+      "PropertyInspectorPath": "inspector.html"
+    },
+    {
+      "UUID": "io.github.hiromura16.xyview.sort",
+      "Name": "仕分け",
+      "Tooltip": "表示中または選択したファイルを指定フォルダへ移動します。",
+      "Icon": "images/sort",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/sort",
+          "Title": "仕分け",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ],
+      "PropertyInspectorPath": "inspector.html"
+    },
+    {
+      "UUID": "io.github.hiromura16.xyview.delete",
+      "Name": "削除",
+      "Tooltip": "XYViewの削除設定に従って表示中または選択したファイルを削除します。",
+      "Icon": "images/delete",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/delete",
+          "Title": "削除",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ]
+    }
+  ]
+}

@@ -18,6 +18,7 @@ pub const STORAGE_SETTINGS: &str = "起動と保存先";
 pub const XMP_SETTINGS: &str = "カタログとXMP";
 pub const CONTROL_SETTINGS: &str = "ツールバーとメニュー";
 pub const APPEARANCE_SETTINGS: &str = "外観";
+pub const STREAM_DECK_SETTINGS: &str = "Stream Deck";
 pub(crate) const MAX_THUMBNAIL_MEMORY_MIB: u32 = 16_384;
 pub(crate) const MAX_THUMBNAIL_DISK_GIB: u32 = 1024;
 
@@ -55,6 +56,9 @@ macro_rules! features {
 }
 
 features! {
+    STREAM_DECK_SETTINGS => [
+        StreamDeck => ("Stream DeckからXYViewを操作", "XYView専用プラグインをStream Deckにインストールし、この設定をオンにします。ボタンで前後移動・スライドショーの開始と停止・星評価・仕分け・削除ができます。初期設定はオフです。"),
+    ],
     "ブラウザのパネル" => [
         FolderTree => ("フォルダツリー", "左のツリーでドライブやフォルダをたどります。名前をクリックすると開き、名前の左にある三角で枝を開閉します。「表示」からツリーを隠せます。"),
         CompactTree => ("フォルダツリーを詰めて表示", "ツリーの行間が狭くなり、一度に多くのフォルダが見えます。ゆとりのある行間に戻すには「表示」で「ツリーの行間を詰める」を外します。"),
@@ -103,8 +107,8 @@ features! {
         DetailColumns => ("詳細リストの列を編集", "一覧上部の「列を編集」から、表示する列と並び順を選べます。作成日時や撮影情報を追加すると、画面に近いファイルから読み込みます。"),
         DetailExifColumns => ("ExifToolの項目を詳細列に表示", "「列を編集」で撮影日時・機種・ISOなどを選べます。任意のタグは、例としてXMP-dc:Titleのように入力します。値がない行はダッシュで表示します。"),
         DetailColumnPresets => ("詳細リストの列をプリセットに保存", "「列を編集」で名前を入力して保存すると、表示する列、見出し、並び順を呼び出せます。再起動後も使えます。"),
-        TileSize => ("サムネイルサイズの調整", "一覧上部の大きさアイコンから、グリッドは幅48〜768、サムネイル付き詳細リストは画像サイズ40〜160に調整できます。数値をクリックして直接入力することもできます。"),
-        TileColumns => ("サムネイルを横の枚数で調整", "一覧上部で「横の枚数」を選び、1行に並べたい枚数を指定します。ペイン幅に合わせて1枚ずつの大きさを調整します。狭い画面では操作できる幅を確保するため枚数が減ります。"),
+        TileSize => ("サムネイルサイズの調整", "一覧上部の大きさアイコンを開き、「固定幅」を選びます。グリッドは幅48〜768、サムネイル付き詳細リストは画像サイズ40〜160に調整できます。数値の直接入力もできます。"),
+        TileColumns => ("サムネイルを横の枚数で調整", "一覧上部の大きさアイコンで「列数」を選び、1行の枚数を指定します。ペインの幅に合わせてサイズが変わります。狭い画面では操作できる幅を確保するため枚数が減ります。"),
         GridStyles => ("写真グリッドを元の比率・正方形・隙間なしで表示", "一覧上部の「写真グリッド」で表示方法を選びます。「元の比率」と「隙間なし」は縦長・横長の写真を元の比率で並べます。「正方形」は写真全体を四角い枠に収めます。"),
         GridAlignment => ("写真グリッドの行揃えを調整", "大きさアイコンの「写真グリッド」で左・中央・右を選びます。最後の行などに余ったスペースの位置が変わります。"),
         GridFrames => ("写真グリッドの枠線を調整", "大きさアイコンの「写真グリッド」で、枠線を表示するか選べます。「標準」は通常の表示だけに枠線を付けます。選択した項目の枠は常に表示します。"),
@@ -122,11 +126,13 @@ features! {
         Selection => ("複数・範囲選択", "Ctrlを押しながらクリックすると1件ずつ選択に追加・解除できます。Shiftを押しながらクリックすると、前回クリックした位置からまとめて選べます。"),
         DragSelection => ("サムネイルをドラッグして範囲選択", "一覧の空白や未選択のサムネイルからドラッグすると、囲んだファイルを選べます。Ctrlを押しながら始めると今の選択に追加します。一覧下の「選択解除」かEscで一度に解除できます。"),
         DragFileTransfer => ("選んだサムネイルをフォルダへドラッグ", "選択済みのサムネイルを左のツリーまたは一覧のフォルダにドラッグします。ドロップ後にコピー・移動を選べます。ドラッグ中にCtrlでコピー、Shiftで移動を指定できます。"),
+        ExternalFileDrag => ("選んだサムネイルを別アプリへドラッグ", "選択済みの画像・動画をウィンドウの外に引き出し、エクスプローラーやファイルドロップ対応のブラウザ画面に落とします。エクスプローラーではCtrlでコピー、Shiftで移動を選べます。"),
+        TransferIntoGallery => ("一覧に落としたファイルをコピー・移動", "エクスプローラーから一覧へファイルを落とすと、表示中のフォルダへコピー・移動する画面が開きます。初期選択はコピーです。"),
         DragFileFeedback => ("ドラッグ中にサムネイルと件数を表示", "選択ファイルをドラッグすると、カーソルのそばに画像と件数が表示されます。ドロップできるフォルダには枠が付きます。"),
         DragTransferConflicts => ("ドラッグ操作で同名ファイルの扱いを選ぶ", "ドロップ後に、別名で両方を残す、上書きする、同名ファイルをスキップする、から選べます。上書きする場合は元のファイルを操作履歴から戻せます。オフの場合は別名で両方残します。"),
         SelectAll => ("一覧のファイルを全選択", "「選択」の「すべて選択」またはCtrl＋Aで、絞り込み後の一覧にあるファイルをすべて選べます。"),
         InvertSelection => ("一覧の選択を反転", "「選択」の「選択を反転」で、一覧の中で選んでいないファイルだけに切り替えます。Ctrl＋Shift＋Aでも実行できます。"),
-        Drop => ("ドラッグ＆ドロップで開く", "エクスプローラーからフォルダをドロップすると一覧を開きます。画像・動画をドロップすると通常ビューアーで開き、同じフォルダのファイルへ移動できます。複数ドロップでは先頭の項目を開きます。"),
+        Drop => ("ドラッグ＆ドロップで開く", "コピー・移動の対象になる一覧以外にファイルをドロップすると、画像・動画はビューアーで開き、フォルダは一覧で開きます。複数ドロップでは先頭の項目を開きます。"),
         Refresh => ("フォルダとツリーの更新", "外部でファイルを追加・移動したときは「更新」またはF5で現在のフォルダを読み直します。"),
         RefreshThumbnails => ("一覧のサムネイルを再生成", "「表示」→「サムネイルを再生成」で選択したファイルか現在のフォルダ・コレクションを選びます。画面に見えているサムネイルを先に作り、残りは表示するときに作ります。Shift＋F5も使えます。"),
         Reveal => ("エクスプローラーで開く", "一覧のファイルを右クリックし「エクスプローラーで表示」を選ぶと、Windowsで実際の保存場所を確認できます。"),
@@ -861,6 +867,7 @@ impl SlideshowScope {
 #[serde(default)]
 pub struct Settings {
     pub disabled: BTreeSet<Feature>,
+    pub stream_deck: bool,
     pub controls: crate::controls::Controls,
     pub(crate) xmp_sync: crate::xmp_sync::Options,
     #[cfg(windows)]
@@ -963,6 +970,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             disabled: BTreeSet::new(),
+            stream_deck: false,
             controls: Default::default(),
             xmp_sync: Default::default(),
             #[cfg(windows)]
@@ -1131,6 +1139,7 @@ impl Settings {
 
     pub fn enabled(&self, feature: Feature) -> bool {
         match feature {
+            Feature::StreamDeck => cfg!(windows) && self.stream_deck,
             Feature::VideoSlides => self.video_slides,
             Feature::WindowsRecycleBin => self.windows_recycle_bin,
             Feature::ConfirmDelete => self.confirm_delete,
@@ -1150,6 +1159,7 @@ impl Settings {
 
     pub fn set(&mut self, feature: Feature, enabled: bool) {
         match feature {
+            Feature::StreamDeck => self.stream_deck = enabled,
             Feature::VideoSlides => self.video_slides = enabled,
             Feature::WindowsRecycleBin => self.windows_recycle_bin = enabled,
             Feature::ConfirmDelete => self.confirm_delete = enabled,

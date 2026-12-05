@@ -159,7 +159,10 @@ impl Selection {
 
 impl Browser {
     pub(super) fn finish_grid_selection(&mut self, ui: &Ui, viewport: Rect, offset: Vec2) {
-        let file_drag = cfg!(windows) && self.enabled(Feature::DragFileTransfer);
+        #[cfg(windows)]
+        let file_drag = self.file_drag_enabled() && self.file_action_ready();
+        #[cfg(not(windows))]
+        let file_drag = false;
         if let Some((selection, focus)) =
             self.grid_selection
                 .finish(ui, viewport, offset, &self.selected, file_drag)
